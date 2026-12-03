@@ -10,6 +10,15 @@ contextBridge.exposeInMainWorld('gs', {
   onUpdate: cb => ipcRenderer.on('update', (_e, state) => cb(state)),
   setZoom: f => ipcRenderer.send('app:zoom', f),
   msstore: id => ipcRenderer.invoke('ms:open', id),
+  save: {
+    load: () => ipcRenderer.sendSync('save:load'),
+    write: json => ipcRenderer.sendSync('save:write', json)
+  },
+  gd: {
+    profile: p => ipcRenderer.send('gd:profile', p),
+    experiences: () => ipcRenderer.invoke('gd:list'),
+    openFolder: () => ipcRenderer.invoke('gd:open')
+  },
   apps: {
     scan: force => ipcRenderer.invoke('apps:scan', force),
     launch: key => ipcRenderer.invoke('apps:launch', key)

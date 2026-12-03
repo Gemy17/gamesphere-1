@@ -729,7 +729,7 @@ const Screens = {
   /* ---------- settings ---------- */
   settings(el, section) {
     const sections = [
-      ['users', 'users', 'Users & Accounts'], ['system', 'download', 'System Software'],
+      ['users', 'users', 'Users & Accounts'], ['save', 'download', 'Saved Data'], ['system', 'download', 'System Software'],
       ['controllers', 'pad', 'Controllers'], ['display', 'video', 'Screen & Display'], ['sound', 'sound', 'Sound'], ['about', 'info', 'About GameSphere 1']
     ];
     let cur = section || 'users';
@@ -749,6 +749,10 @@ const Screens = {
         h = `<h2>Users & Accounts</h2><div class="desc">Signed in as ${esc(user.name)}.</div>
           <div class="srow info">${avatarHtml(user.avatar, 'small')}<span>${esc(user.name)}</span><span class="val">${DB.users().length} user(s) on this GameSphere</span></div>
           ${row('Switch user', '', 'data-a="switch"')}${row('Add another user', '', 'data-a="add"')}${row('Delete this user', '', 'data-a="delete"')}`;
+      } else if (cur === 'save') {
+        const kb = Math.max(1, Math.round(JSON.stringify(typeof GSave !== 'undefined' ? GSave.snapshot() : {}).length / 1024));
+        h = `<h2>Saved Data</h2><div class="desc">Users, Game District accounts, avatars, game progress and your library are saved by themselves every time something changes, so nothing is lost when you switch off. ${window.gs ? 'The desktop app also keeps a save file on this PC.' : 'This browser is asked to keep it for good.'} You can also make a backup file to move everything to another device.</div>
+          ${row('Saved now', kb + ' KB')}${row('Back up to a file', '', 'data-a="export"')}${row('Restore from a backup file', '', 'data-a="import"')}`;
       } else if (cur === 'system') {
         const u = updateState;
         const status = { idle: 'Not checked yet', dev: 'Updates work in the installed app', checking: 'Checking for updates…', latest: 'GameSphere 1 is up to date',
@@ -790,6 +794,8 @@ const Screens = {
           ['Cancel', closeOverlay]
         ]);
       }
+      else if (a === 'export') { GSave.exportFile(); toast('Backup made', 'Keep the .gssave file somewhere safe.', 'download'); }
+      else if (a === 'import') { GSave.importFile().then(ok => { if (ok) { toast('Backup restored', 'Restarting GameSphere…', 'download'); setTimeout(() => location.reload(), 1200); } }, e => toast('Could not restore', String(e && e.message || e), 'info')); }
       else if (a === 'check') { if (window.gs) window.gs.checkUpdate(); else { updateState = { state: 'dev' }; } refreshKeep(); }
       else if (a === 'install') { if (window.gs) window.gs.installUpdate(); }
       else if (a === 'controls') go('controls', 'settings');

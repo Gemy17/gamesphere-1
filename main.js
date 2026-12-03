@@ -55,6 +55,55 @@ function setupUpdater() {
   setInterval(check, 30 * 60 * 1000);
 }
 
+/* ---------- save file: everything the app keeps (users, Game District accounts, settings, library) ---------- */
+// localStorage alone can lose the last few changes if the PC is switched off at the wrong moment, so the
+// renderer also writes a full copy to a file here, synchronously, every time something changes.
+const fs = require('fs');
+const saveFile = () => path.join(app.getPath('userData'), 'gamesphere-save.json');
+ipcMain.on('save:load', e => {
+  let out = '';
+  for (const f of [saveFile(), saveFile() + '.bak']) { try { const t = fs.readFileSync(f, 'utf8'); JSON.parse(t); out = t; break; } catch (err) { /* try the next one */ } }
+  e.returnValue = out;
+});
+ipcMain.on('save:write', (e, json) => {
+  try {
+    if (typeof json !== 'string' || json.length > 80e6) throw new Error('bad save');
+    const f = saveFile(), tmp = f + '.tmp';
+    const fd = fs.openSync(tmp, 'w'); fs.writeSync(fd, json); fs.fsyncSync(fd); fs.closeSync(fd);
+    try { if (fs.existsSync(f)) fs.copyFileSync(f, f + '.bak'); } catch (err) { /* keep going */ }
+    fs.renameSync(tmp, f);
+    e.returnValue = true;
+  } catch (err) { e.returnValue = false; }
+});
+
+/* ---------- Game District: shared folder with Game District Builder ---------- */
+// Builder publishes experiences to %APPDATA%/Game District/experiences/*.json; GameSphere lists and plays them.
+// GameSphere writes profile.json (username + avatar of the signed-in Game District account, never the password).
+const gdDir = () => path.join(app.getPath('appData'), 'Game District');
+ipcMain.on('gd:profile', (_e, p) => {
+  try {
+    fs.mkdirSync(gdDir(), { recursive: true });
+    const safe = p && typeof p === 'object' ? { username: String(p.username || '').slice(0, 20), avatar: p.avatar || null, updated: Date.now() } : null;
+    const f = path.join(gdDir(), 'profile.json');
+    if (safe) fs.writeFileSync(f, JSON.stringify(safe)); else if (fs.existsSync(f)) fs.unlinkSync(f);
+  } catch (err) { /* ignore */ }
+});
+ipcMain.handle('gd:list', () => {
+  const dir = path.join(gdDir(), 'experiences'), out = [];
+  try {
+    for (const n of fs.readdirSync(dir)) {
+      if (!/\.json$/i.test(n)) continue;
+      try {
+        const st = fs.statSync(path.join(dir, n)); if (st.size > 40e6) continue;
+        const x = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8'));
+        if (x && x.format === 'gdplace' && x.tree) out.push(Object.assign(x, { id: x.id || n.replace(/\.json$/i, ''), updated: x.updated || st.mtimeMs }));
+      } catch (err) { /* skip broken file */ }
+    }
+  } catch (err) { /* no folder yet */ }
+  return out.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+});
+ipcMain.handle('gd:open', () => { try { fs.mkdirSync(path.join(gdDir(), 'experiences'), { recursive: true }); } catch (err) {} return shell.openPath(gdDir()); });
+
 /* ---------- Steam ---------- */
 const steam = require('./steam');
 const { shell } = require('electron');

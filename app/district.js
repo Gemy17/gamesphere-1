@@ -284,7 +284,45 @@ Screens.district = (el, arg) => {
     $$('.gd-top [data-act]', el).forEach(n => n.addEventListener('click', () => doAct(n.dataset.act)));
   }
 
-  const TABS = [['body', 'Body'], ['face', 'Face'], ['hair', 'Hair'], ['shirt', 'Shirt'], ['pants', 'Pants']];
+  const TABS = [['body', 'Body'], ['legs', 'Legs'], ['face', 'Face'], ['hair', 'Hair'], ['shirt', 'Shirt'], ['pants', 'Pants'], ['acc', 'Accessories']];
+  /* ---------- experiences: the Obby, Test World and games published from Game District Builder ---------- */
+  let exps = [];
+  const webExps = () => { try { return JSON.parse(localStorage.getItem('gs1.gd.exps')) || []; } catch (e) { return []; } };
+  const loadExps = () => {
+    const mine = webExps();
+    if (window.gs && window.gs.gd) window.gs.gd.experiences().then(list => { exps = list.concat(mine.filter(m => !list.some(l => l.id === m.id))); if (gdState.page === 'home' && main.querySelector('.gd-p-home')) show('home', true); }).catch(() => {});
+    exps = mine;
+  };
+  const obbyStarted = () => !!(acct && acct.obby && (acct.obby.stage > 0 || acct.obby.wins));
+  const obbyCard = () => {
+    const o = (acct && acct.obby) || {}, st = Math.min(o.stage || 0, GDObby.STAGES);
+    const sub = o.wins ? `Beaten ${o.wins}× · best ${Math.floor((o.best || 0) / 60)}:${String(Math.floor((o.best || 0) % 60)).padStart(2, '0')}` : st ? `You're on stage ${st} of ${GDObby.STAGES}` : '30 stages, 6 worlds. Lava, spinners, bounce pads and more.';
+    return `<div class="gd-world gd-obby focusable" data-act="obby"><div class="gd-world-art"><div class="gd-ob-blocks">${['#4ade80', '#fb923c', '#f472b6', '#7dd3fc', '#a855f7', '#fde68a'].map((c, i) => `<i style="--c:${c};--i:${i}"></i>`).join('')}</div>${GDA.img(cfg(), 'body', 'world')}<span class="gd-new">NEW</span></div>
+      <div class="gd-world-info"><h3>Game District Obby</h3><p>${sub}</p>${st ? `<div class="gd-ob-prog"><i style="width:${st / GDObby.STAGES * 100}%"></i></div>` : ''}<span class="gd-pill">${gi('play')} ${st ? 'Continue' : 'Play'}</span></div></div>`;
+  };
+  const expCard = x => `<div class="gd-world focusable" data-exp="${esc(x.id)}"><div class="gd-world-art gd-exp-art">${x.thumb && /^data:image\/(png|jpeg|webp);/.test(x.thumb) ? `<img src="${x.thumb}" alt="">` : `<img class="logo" src="assets/district/logo.png" alt="">`}</div><div class="gd-world-info"><h3>${esc(x.name || 'Untitled')}</h3><p>by ${esc(x.creator || 'someone')}${x.description ? ' · ' + esc(String(x.description).slice(0, 80)) : ''}</p><span class="gd-pill">${gi('play')} Play</span></div></div>`;
+  const playExp = id => { const x = exps.find(e => String(e.id) === String(id)); if (!x) return; Sound.open(); go('gdplay', { kind: 'exp', place: x, name: x.name, id: x.id }); };
+  function importGdx() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.gdx,.gdplace,.json';
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      if (f.size > 4e6) { toast('Too big', 'That experience is over 4 MB.', 'info'); return; }
+      f.text().then(t => {
+        let x; try { x = JSON.parse(t); } catch (e) { x = null; }
+        if (!x || x.format !== 'gdplace' || !x.tree) { toast("That isn't a Game District experience", 'Export it from Game District Builder as a .gdx file.', 'info'); return; }
+        x.id = x.id || 'web-' + Date.now(); x.updated = Date.now();
+        const list = webExps().filter(e => e.id !== x.id); list.unshift(x);
+        try { localStorage.setItem('gs1.gd.exps', JSON.stringify(list.slice(0, 20))); } catch (e) { toast('No room left', 'Remove an old experience first.', 'info'); return; }
+        loadExps(); show('home'); toast('Experience added', `${x.name || 'Your experience'} is on your home page.`, 'check');
+      });
+    };
+    inp.click();
+  }
+  function createInfo() {
+    const desk = !!(window.gs && window.gs.gd);
+    dialog('Game District Builder', `Make your own games with Game District Builder, a separate app: build with parts, write Lua scripts (most Roblox-style scripts work), import models and images, test, then Publish. ${desk ? 'Published games show up here automatically.' : 'On the web, export your game as a .gdx file and add it here.'}`,
+      [[desk ? 'Open the Game District folder' : 'Add a .gdx file', () => { closeOverlay(); if (desk) window.gs.gd.openFolder(); else importGdx(); }], desk ? ['Add a .gdx file', () => { closeOverlay(); importGdx(); }] : ['Close', () => closeOverlay()], ...(desk ? [['Close', () => closeOverlay()]] : [])]);
+  }
   const PAGES = {
     home() {
       const fr = friends(), y = GDAcc.age(acct);
@@ -295,12 +333,13 @@ Screens.district = (el, arg) => {
             ${fr.map(f => `<div class="gd-friend focusable" data-friend="${f.id}"><div class="gd-fav">${faceOf(f)}</div><span>${esc((GDAcc.forUser(f) || {}).username || f.name)}</span></div>`).join('')}
             ${fr.length ? '' : '<div class="gd-friends-msg">Add friends on GameSphere and they\'ll show up here, ready to play together.</div>'}
           </div></section>
-        ${section('Recommended For You', `<div class="gd-recs">
-            <div class="gd-world focusable" data-act="play"><div class="gd-world-art">${GDA.img(cfg(), 'body', 'world')}<div class="gd-world-grid"></div></div><div class="gd-world-info"><h3>Test World</h3><p>Try out your avatar and the controls. Run, jump and climb.</p><span class="gd-pill">${gi('play')} Play</span></div></div>
-            <div class="gd-empty"><img src="assets/district/logo.png" alt=""><div><h3>No experiences yet</h3>
-            <p>Game District just opened its doors. The first experiences are being built right now and will show up here as soon as they're ready.</p>
-            <span class="gd-pill">0 experiences</span></div></div></div>`, false)}
-        ${section('Continue', emptyRow(6, 'Experiences you play will show up here.'))}`;
+        ${section('Recommended For You', `<div class="gd-exps">
+            ${obbyCard()}
+            <div class="gd-world focusable" data-act="play"><div class="gd-world-art">${GDA.img(cfg(), 'body', 'world')}<div class="gd-world-grid"></div></div><div class="gd-world-info"><h3>Test World</h3><p>Try out your avatar and the controls. Run, jump, climb and bounce.</p><span class="gd-pill">${gi('play')} Play</span></div></div>
+            ${exps.map(expCard).join('')}
+            <div class="gd-world gd-make focusable" data-act="create"><div class="gd-world-art"><img src="assets/district/logo.png" alt=""><b>Builder</b></div><div class="gd-world-info"><h3>Make your own</h3><p>Build games in Game District Builder and publish them here.</p><span class="gd-pill">${gi('code')} Create</span></div></div>
+          </div>`, false)}
+        ${section('Continue', obbyStarted() ? `<div class="gd-exps">${obbyCard()}</div>` : emptyRow(6, 'Experiences you play will show up here.'))}`;
     },
     charts() {
       return `<h1 class="gd-title">Charts</h1>
@@ -333,11 +372,11 @@ Screens.district = (el, arg) => {
     },
     more() {
       const tiles = [['bag', 'Marketplace'], ['profile', 'Avatar', 'avatar'], ['friends', 'Friends', 'friends'], ['communities', 'Communities'], ['inventory', 'Inventory'],
-        ['messages', 'Messages', 'chat'], ['code', 'Create'], ['pad', 'Controls', '@controls'], ['learn', 'Learn'], ['gift', 'Gift Cards'],
+        ['messages', 'Messages', 'chat'], ['code', 'Create', '@create'], ['pad', 'Controls', '@controls'], ['learn', 'Learn'], ['gift', 'Gift Cards'],
         ['cart', 'Official Store'], ['gear', 'Settings', '@settings'], ['info', 'About', '@about'], ['shield', 'Help & Safety'], ['play', 'Test World', '@play']];
       return `<h1 class="gd-title">More</h1><div class="gd-more">${tiles.map(([i, l, to]) => `<div class="gd-mtile focusable" ${to ? `data-to="${to}"` : `data-soon="${l}"`}>${gi(i)}<span>${l}</span>${l === 'Friends' && (user.requests || []).length ? `<i class="gd-dot">${user.requests.length}</i>` : ''}</div>`).join('')}</div>
         <div class="gd-more-btns"><div class="gd-btn wide focusable" data-act="logout">${gi('logout')} Log Out of ${esc(acct.username)}</div><div class="gd-btn wide focusable" data-act="switch">Switch GameSphere User</div><div class="gd-btn wide focusable" data-act="exit">Exit to GameSphere</div></div>
-        <div class="gd-foot">Game District by Aura · Version 0.2 (preview)</div>`;
+        <div class="gd-foot">Game District by Aura · Version 0.3</div>`;
     },
     search() {
       return `<h1 class="gd-title">Search</h1><div class="gd-searchpage"><div><div class="gd-sbox">${gi('search')}<span class="gq"></span></div>${keyboardHtml()}</div>
@@ -349,19 +388,37 @@ Screens.district = (el, arg) => {
   function edBody() {
     const c = cfg(), t = gdState.edTab, body = $('.gd-ed-body', main);
     if (!body) return;
-    const items = { body: [GDA.BODIES, 'body', 'body'], face: [GDA.FACES, 'face', 'head'], hair: [GDA.HAIRS, 'hair', 'head'], shirt: [GDA.SHIRTS, 'shirt', 'torso'], pants: [GDA.PANTS, 'pants', 'body'] }[t];
+    const items = { body: [GDA.BODIES, 'body', 'body'], legs: [GDA.LEGS || [], 'legs', 'body'], face: [GDA.FACES, 'face', 'head'], hair: [GDA.HAIRS, 'hair', 'head'], shirt: [GDA.SHIRTS, 'shirt', 'torso'], pants: [GDA.PANTS, 'pants', 'body'], acc: [[], 'acc', 'body'] }[t];
     const sw = (title, key, list) => `<div class="gd-ed-sw"><h4>${title}</h4><div class="gd-swatches">${list.map(col => `<div class="gd-swatch focusable ${c[key] === col ? 'on' : ''}" data-key="${key}" data-col="${col}" style="--sw:${col}"></div>`).join('')}</div></div>`;
     const colors = {
       body: sw('Skin tone', 'skin', GDA.SKINS), face: '', hair: sw(c.hair === 'cap' ? 'Cap colour' : 'Hair colour', 'hairColor', GDA.HAIRC),
       shirt: sw('Main colour', 'shirtColor', GDA.CLOTH) + sw(c.shirt === 'jacket' ? 'Shirt underneath' : 'Detail colour', 'accent', GDA.CLOTH),
-      pants: sw(c.pants === 'skirt' ? 'Skirt colour' : 'Pants colour', 'pantsColor', GDA.CLOTH) + sw('Shoes', 'shoes', ['#f8fafc', '#94a3b8', '#0b0f19', '#ef4444', '#2563eb', '#16a34a', '#92400e', '#f59e0b'])
+      pants: sw(/skirt|tutu|kilt|pleated/.test(c.pants) ? 'Skirt colour' : 'Pants colour', 'pantsColor', GDA.CLOTH) + sw('Pattern colour', 'accent', GDA.CLOTH) + sw('Shoes', 'shoes', ['#f8fafc', '#94a3b8', '#0b0f19', '#ef4444', '#2563eb', '#16a34a', '#92400e', '#f59e0b']),
+      legs: sw('Pants colour', 'pantsColor', GDA.CLOTH) + sw('Shoes', 'shoes', ['#f8fafc', '#94a3b8', '#0b0f19', '#ef4444', '#2563eb', '#16a34a', '#92400e', '#f59e0b']),
+      acc: sw('Accessory colour', 'accent', GDA.CLOTH)
     }[t];
-    body.innerHTML = `<div class="gd-ed-items">${items[0].map(it => `<div class="gd-item focusable ${c[items[1]] === it.id ? 'on' : ''}" data-key="${items[1]}" data-val="${it.id}">${GDA.img(Object.assign({}, c, { [items[1]]: it.id }), items[2])}<span>${esc(it.name)}</span></div>`).join('')}</div>${colors}`;
+    const tile = (key, val, on, cfgFor, frame, name) => `<div class="gd-item focusable ${on ? 'on' : ''}" data-key="${key}" data-val="${val}">${GDA.img(cfgFor, frame)}<span>${esc(name)}</span></div>`;
+    if (t === 'acc') {
+      const acc = c.acc || {};
+      body.innerHTML = (GDA.SLOTS || []).map(([slot, label]) => {
+        const list = (GDA.ACC || []).filter(x => x.slot === slot), frame = slot === 'hat' || slot === 'face' ? 'head' : 'torso';
+        return `<div class="gd-ed-sw"><h4>${label}</h4></div><div class="gd-ed-items">${tile('acc', slot + ':', !acc[slot], Object.assign({}, c, { acc: Object.assign({}, acc, { [slot]: '' }) }), frame, 'None')}${list.map(it => tile('acc', slot + ':' + it.id, acc[slot] === it.id, Object.assign({}, c, { acc: Object.assign({}, acc, { [slot]: it.id }) }), frame, it.name)).join('')}</div>`;
+      }).join('') + colors;
+    } else
+    body.innerHTML = `<div class="gd-ed-items">${items[0].map(it => tile(items[1], it.id, c[items[1]] === it.id, Object.assign({}, c, { [items[1]]: it.id }), items[2], it.name)).join('')}</div>${t === 'body' ? '' : ''}${colors}`;
     GDA.hydrate(body);
     $$('[data-val], [data-col]', body).forEach(x => x.addEventListener('click', () => {
       const k = x.dataset.key, v = x.dataset.val || x.dataset.col;
-      if (c[k] === v) return;
-      acct.avatar = Object.assign(cfg(), { [k]: v }); GDAcc.update(acct); Sound.select();
+      if (k === 'acc') {
+        const [slot, id] = v.split(':'), acc = Object.assign({}, c.acc || {});
+        if ((acc[slot] || '') === id) return;
+        if (id) acc[slot] = id; else delete acc[slot];
+        acct.avatar = Object.assign(cfg(), { acc });
+      } else {
+        if (c[k] === v) return;
+        acct.avatar = Object.assign(cfg(), { [k]: v });
+      }
+      GDAcc.update(acct); Sound.select();
       if (view) view.set(acct.avatar);
       const sel = x.dataset.val ? `[data-val="${v}"]` : `[data-col="${v}"][data-key="${k}"]`;
       edBody(); refreshFaces();
@@ -394,7 +451,11 @@ Screens.district = (el, arg) => {
   const drawSearch = () => {
     const q = gdState.q;
     $('.gq', main).innerHTML = q ? esc(q) + '<span class="caret"></span>' : '<span class="ph">Search experiences and people</span>';
-    $('.gd-sres', main).innerHTML = q ? `<h3>No results for "${esc(q)}"</h3><p>There are no experiences in Game District yet.</p>` : '<h3>Find experiences</h3><p>Search will find games here once the first ones are out.</p>';
+    const all = [{ id: '@obby', name: 'Game District Obby', creator: 'Game District' }, { id: '@test', name: 'Test World', creator: 'Game District' }, ...exps];
+    const hits = q ? all.filter(x => (String(x.name || '') + ' ' + String(x.creator || '')).toLowerCase().includes(q)) : all;
+    const res = $('.gd-sres', main);
+    res.innerHTML = hits.length ? `<h3>${q ? `Results for "${esc(q)}"` : 'All experiences'}</h3><div class="gd-slist">${hits.map(x => `<div class="gd-li focusable" data-sx="${esc(x.id)}"><img src="assets/district/logo.png" alt=""><div><b>${esc(x.name || 'Untitled')}</b><span>by ${esc(x.creator || 'someone')}</span></div></div>`).join('')}</div>` : `<h3>No results for "${esc(q)}"</h3><p>Try another word.</p>`;
+    $$('[data-sx]', res).forEach(x => x.addEventListener('click', () => { const id = x.dataset.sx; if (id === '@obby') doAct('obby'); else if (id === '@test') doAct('play'); else playExp(id); }));
   };
   const show = (p, keepFocus) => {
     killView();
@@ -412,10 +473,12 @@ Screens.district = (el, arg) => {
       if (t === '@settings') go('settings');
       else if (t === '@controls') controlsHelp();
       else if (t === '@play') doAct('play');
-      else if (t === '@about') dialog('Game District', 'Game District by Aura, version 0.2 (preview). Our own world of games, only on GameSphere. Experiences and building your own games are coming soon.', [['OK', () => closeOverlay()]]);
+      else if (t === '@create') createInfo();
+      else if (t === '@about') dialog('Game District', 'Game District by Aura, version 0.3. Our own world of games, only on GameSphere. Play the Game District Obby, or build your own games in Game District Builder.', [['OK', () => closeOverlay()]]);
       else show(t);
     }));
     $$('.gd-page [data-act]', main).forEach(x => x.addEventListener('click', () => doAct(x.dataset.act)));
+    $$('[data-exp]', main).forEach(x => x.addEventListener('click', () => playExp(x.dataset.exp)));
     if (p === 'search') { bindKeyboard(main, ch => { if (gdState.q.length < 30) { gdState.q += ch.toLowerCase(); drawSearch(); } }, () => { gdState.q = gdState.q.slice(0, -1); drawSearch(); }, () => { gdState.q = ''; drawSearch(); }, () => show('home')); drawSearch(); }
     if (p === 'avatar') edSetup();
     if (!keepFocus) { focused = null; setFocus((p === 'avatar' && $('.gd-item.on', main)) || $('.focusable', main) || $(`.gd-nav[data-p="${p}"]`, el), true); }
@@ -427,11 +490,15 @@ Screens.district = (el, arg) => {
     else if (a === 'logout') dialog('Log out of Game District?', `You'll need your password to log back in to ${acct.username}.`, [['Log Out', () => { closeOverlay(true); GDAcc.logout(); acct = null; killView(); showAuth('login'); }], ['Cancel', () => closeOverlay()]]);
     else if (a === 'settings') { Sound.open(); go('settings'); }
     else if (a === 'bell') toast('No notifications', "You're all caught up.", 'info', 2500);
-    else if (a === 'play') { Sound.open(); go('gdplay'); }
+    else if (a === 'play') { Sound.open(); go('gdplay', { kind: 'test' }); }
+    else if (a === 'obby') { Sound.open(); go('gdplay', { kind: 'obby' }); }
+    else if (a === 'create') { Sound.open(); createInfo(); }
     else if (a === 'chat') soon('Chat');
     else if (a === 'chip') soon('Filters');
   };
 
+  loadExps();
+  if (acct && window.gs && window.gs.gd) window.gs.gd.profile({ username: acct.username, avatar: acct.avatar });
   if (acct) { chrome(); show(gdState.page, true); }
   else showAuth(GDAcc.all().some(a => a.owner === user.id) ? 'login' : 'signup');
 

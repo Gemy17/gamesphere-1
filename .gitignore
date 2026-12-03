@@ -1,0 +1,7 @@
+node_modules/
+dist/
+builder/dist/
+# copied from app/ by builder/sync-engine.js
+builder/app/engine/
+builder/app/assets/
+builder/build/

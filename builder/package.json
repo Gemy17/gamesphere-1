@@ -1,0 +1,25 @@
+{
+  "name": "game-district-builder",
+  "productName": "Game District Builder",
+  "version": "1.0.0",
+  "description": "Build and publish your own Game District experiences",
+  "author": "Aura",
+  "main": "main.js",
+  "scripts": {
+    "sync": "node sync-engine.js",
+    "start": "node sync-engine.js && ..\\node_modules\\.bin\\electron .",
+    "dist": "node sync-engine.js && ..\\node_modules\\.bin\\electron-builder --win --projectDir ."
+  },
+  "build": {
+    "appId": "com.aura.gamedistrictbuilder",
+    "productName": "Game District Builder",
+    "electronVersion": "45.6.0",
+    "electronDist": "../node_modules/electron/dist",
+    "files": ["package.json", "main.js", "preload.js", "app/**/*"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "win": { "target": "nsis", "icon": "build/icon.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "Game District Builder", "artifactName": "GameDistrictBuilder-Setup-${version}.${ext}" },
+    "fileAssociations": [{ "ext": "gdplace", "name": "Game District place", "description": "Game District place" }],
+    "publish": null
+  }
+}
