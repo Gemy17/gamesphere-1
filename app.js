@@ -235,8 +235,9 @@ function go(name, arg) {
   if (first) setFocus(first, true);
   const inside = user && !['boot', 'users', 'create'].includes(name);
   document.body.classList.toggle('hero-on', inside);
-  if (inside && !['launch', 'olaunch', 'district'].includes(name)) Sound.startMusic(); else Sound.stopMusic();
-  document.body.classList.toggle('in-gd', name === 'district');
+  if (inside && !['launch', 'olaunch', 'district', 'gdplay'].includes(name)) Sound.startMusic(); else Sound.stopMusic();
+  document.body.classList.toggle('in-gd', name === 'district' || name === 'gdplay');
+  document.body.classList.toggle('in-gdplay', name === 'gdplay');
   document.body.classList.toggle('on-boot', name === 'boot');
   updateClocks(); updatePadIcons();
   if (name === 'users' && whatsNew) {
@@ -728,7 +729,7 @@ const Screens = {
   /* ---------- settings ---------- */
   settings(el, section) {
     const sections = [
-      ['users', 'users', 'Users & Accounts'], ['system', 'download', 'System Software'],
+      ['users', 'users', 'Users & Accounts'], ['save', 'download', 'Saved Data'], ['system', 'download', 'System Software'],
       ['controllers', 'pad', 'Controllers'], ['display', 'video', 'Screen & Display'], ['sound', 'sound', 'Sound'], ['about', 'info', 'About GameSphere 1']
     ];
     let cur = section || 'users';
@@ -748,6 +749,10 @@ const Screens = {
         h = `<h2>Users & Accounts</h2><div class="desc">Signed in as ${esc(user.name)}.</div>
           <div class="srow info">${avatarHtml(user.avatar, 'small')}<span>${esc(user.name)}</span><span class="val">${DB.users().length} user(s) on this GameSphere</span></div>
           ${row('Switch user', '', 'data-a="switch"')}${row('Add another user', '', 'data-a="add"')}${row('Delete this user', '', 'data-a="delete"')}`;
+      } else if (cur === 'save') {
+        const kb = Math.max(1, Math.round(JSON.stringify(typeof GSave !== 'undefined' ? GSave.snapshot() : {}).length / 1024));
+        h = `<h2>Saved Data</h2><div class="desc">Users, Game District accounts, avatars, game progress and your library are saved by themselves every time something changes, so nothing is lost when you switch off. ${window.gs ? 'The desktop app also keeps a save file on this PC.' : 'This browser is asked to keep it for good.'} You can also make a backup file to move everything to another device.</div>
+          ${row('Saved now', kb + ' KB')}${row('Back up to a file', '', 'data-a="export"')}${row('Restore from a backup file', '', 'data-a="import"')}`;
       } else if (cur === 'system') {
         const u = updateState;
         const status = { idle: 'Not checked yet', dev: 'Updates work in the installed app', checking: 'Checking for updates…', latest: 'GameSphere 1 is up to date',
@@ -789,6 +794,8 @@ const Screens = {
           ['Cancel', closeOverlay]
         ]);
       }
+      else if (a === 'export') { GSave.exportFile(); toast('Backup made', 'Keep the .gssave file somewhere safe.', 'download'); }
+      else if (a === 'import') { GSave.importFile().then(ok => { if (ok) { toast('Backup restored', 'Restarting GameSphere…', 'download'); setTimeout(() => location.reload(), 1200); } }, e => toast('Could not restore', String(e && e.message || e), 'info')); }
       else if (a === 'check') { if (window.gs) window.gs.checkUpdate(); else { updateState = { state: 'dev' }; } refreshKeep(); }
       else if (a === 'install') { if (window.gs) window.gs.installUpdate(); }
       else if (a === 'controls') go('controls', 'settings');
@@ -936,6 +943,13 @@ const KEYMAP = {
 };
 document.addEventListener('keydown', e => {
   Sound.resume();
+  // typing in a text box: letters are letters, not shortcuts
+  const tgt = e.target;
+  if (tgt && tgt.matches && tgt.matches('input, textarea')) {
+    if (e.key === 'Escape') { e.preventDefault(); tgt.blur(); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Tab') { e.preventDefault(); tgt.blur(); act(e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey) ? 'up' : 'down'); }
+    return;
+  }
   if (!overlay && screen && screen.onKey && screen.onKey(e)) { e.preventDefault(); return; }
   const a = KEYMAP[e.key];
   if (a) { e.preventDefault(); act(a); }
@@ -1080,7 +1094,7 @@ function onUpdate(s) {
   if (screen && screen.name === 'settings' && screen.refresh) screen.refresh();
 }
 let whatsNew = null;
-const WHATS_NEW = { '1.3.0': 'Game District is here — Aura\'s own game world, only on GameSphere (get it free from the Sphere Store). Plus GameSphere Friends, game-character avatars, and games now only show on Home once you add them to your library.', '1.2.0': 'Roblox, Minecraft, Xbox and Google Play games now show up. Netflix, Disney+, Spotify, YouTube and more are in Media. Game trailers, new 3D avatars and a bigger screen.', '1.1.0': 'Real games! Your Steam games are on the home screen, and the Sphere Store has 122 games to buy, download and play through Steam.', '1.0.1':'Now works with PS4, PS5, Xbox, Switch Pro and most other controllers. Button prompts match your controller.' };
+const WHATS_NEW = { '1.4.0': 'Game District accounts: sign up with your birthday, a username and password. Build your own 3D avatar (body, face, hair, shirts, pants) and try it in the Test World with keyboard, controller or touch controls. GameSphere for iPhone and iPad can now find your App Store games.', '1.3.0': 'Game District is here — Aura\'s own game world, only on GameSphere (get it free from the Sphere Store). Plus GameSphere Friends, game-character avatars, and games now only show on Home once you add them to your library.', '1.2.0': 'Roblox, Minecraft, Xbox and Google Play games now show up. Netflix, Disney+, Spotify, YouTube and more are in Media. Game trailers, new 3D avatars and a bigger screen.', '1.1.0': 'Real games! Your Steam games are on the home screen, and the Sphere Store has 122 games to buy, download and play through Steam.', '1.0.1':'Now works with PS4, PS5, Xbox, Switch Pro and most other controllers. Button prompts match your controller.' };
 if (window.gs) {
   window.gs.version().then(v => {
     appVersion = v;

@@ -43,6 +43,7 @@ const Others = (() => {
     try { data = await api.scan(force); listeners.forEach(f => f()); } catch (e) {}
   }
   refresh(); setInterval(() => refresh(true), 120000);
+  IosGames.onChange(() => listeners.forEach(f => f()));
 
   function findApp(re) { return data.apps.find(a => re.test(a.name)); }
   // all non-Steam games found on this PC
@@ -63,6 +64,7 @@ const Others = (() => {
     }
     for (const e of data.epic) out.push(entry({ key: e.key, name: e.name, launch: e.key, source: 'Epic Games' }));
     for (const p of data.play) out.push(entry({ key: p.key, name: p.name, icon: p.icon, launch: p.key, source: 'Google Play Games' }));
+    if (IosGames.native) out.push(...IosGames.installedGames());
     return out;
   }
   function entry(o) {
@@ -80,10 +82,10 @@ const Others = (() => {
   return {
     get ready() { return !!api; },
     games, msEntry, findApp,
-    get(key) { const g = games().find(x => x.key === key); if (g) return g; const m = MS_CATALOG.find(x => 'ms:' + x.ms === key); return m ? msEntry(m) : null; },
+    get(key) { if (String(key).startsWith('ios:')) return IosGames.get(key); const g = games().find(x => x.key === key); if (g) return g; const m = MS_CATALOG.find(x => 'ms:' + x.ms === key); return m ? msEntry(m) : null; },
     media: () => MEDIA.map(s => Object.assign({}, s, { app: findApp(s.match) })),
     gameApps: () => GAME_APPS.map(s => Object.assign({}, s, { app: findApp(s.match) })).filter(s => s.app),
-    launch: key => api ? api.launch(key) : Promise.resolve(false),
+    launch: key => String(key).startsWith('ios:') ? IosGames.open(key) : api ? api.launch(key) : Promise.resolve(false),
     openWeb: id => window.gs && window.gs.web ? window.gs.web.open(id) : (window.open(WEB_URLS[id] || 'https://www.' + id + '.com', '_blank'), Promise.resolve('browser')),
     refresh,
     onChange(f) { listeners.add(f); return () => listeners.delete(f); }
@@ -94,7 +96,7 @@ if (window.gs && window.gs.web) window.gs.web.onClosed(() => { if (user && scree
 /* ---------------- tiles for non-Steam games ---------------- */
 function otherTile(o, key) {
   const art = o.cap && !o.icon ? artImg(o.cap, o.header) : o.icon ? `<img class="oicon" src="${esc(o.icon)}" alt="" draggable="false">` : '';
-  const badge = o.installed ? `<span class="badge ok">${ic('check')} Installed</span>` : o.free ? '<span class="badge free">Free</span>' : '<span class="badge">Microsoft Store</span>';
+  const badge = o.installed ? `<span class="badge ok">${ic('check')} Installed</span>` : o.ios ? '<span class="badge free">App Store</span>' : o.free ? '<span class="badge free">Free</span>' : '<span class="badge">Microsoft Store</span>';
   return `<div class="gtile focusable" data-ogame="${esc(o.key)}" data-key="${esc(key)}">
     <div class="gart ${o.icon ? 'iconart' : ''}"><span class="gname">${esc(o.name)}</span>${art}</div>
     <div class="gtitle">${esc(o.name)}</div><div class="obadge">${badge}</div></div>`;
@@ -163,15 +165,16 @@ Screens.ogame = (el, arg) => {
       ${g.icon && !g.hero ? `<img class="gp-icon" src="${esc(g.icon)}" alt="">` : ''}
       <div class="gp-title"><h1>${esc(g.name)}</h1></div>
       <div class="gp-meta">${[g.source, ...(g.genres || []), g.dev].filter(Boolean).map(m => `<span>${esc(m)}</span>`).join('')}</div>
-      <div class="gp-status">${g.installed ? `<span class="badge ok">${ic('check')} Installed</span>` : g.msId ? '<span class="dim">Available on the Microsoft Store</span>' : ''}</div>
-      <div class="gp-actions">${g.installed && !Lib.has('other:' + g.key) ? '<div class="btn primary focusable" data-a="addlib">＋  Add to GameSphere Library</div>' : ''}${g.installed ? `<div class="btn ${Lib.has('other:' + g.key) ? 'primary' : ''} focusable" data-a="play">▶  Play</div>` : ''}${g.msId && !IS_WEB ? `<div class="btn ${g.installed ? '' : 'primary'} focusable" data-a="ms">${g.installed ? 'View in Microsoft Store' : 'Get it on Microsoft Store'}</div>` : ''}</div>
-      ${IS_WEB ? '<div class="dim">Microsoft Store games play on GameSphere for PC.</div>' : ''}
+      <div class="gp-status">${g.installed ? `<span class="badge ok">${ic('check')} Installed</span>` : g.ios ? `<span class="dim">${IosGames.native ? 'Not on this device yet. Get it free on the App Store and it shows up here.' : 'Get it on the App Store.'}</span>` : g.msId ? '<span class="dim">Available on the Microsoft Store</span>' : ''}</div>
+      <div class="gp-actions">${g.installed && !Lib.has('other:' + g.key) ? '<div class="btn primary focusable" data-a="addlib">＋  Add to GameSphere Library</div>' : ''}${g.installed ? `<div class="btn ${Lib.has('other:' + g.key) ? 'primary' : ''} focusable" data-a="play">▶  Play</div>` : ''}${g.ios ? `<div class="btn ${g.installed ? '' : 'primary'} focusable" data-a="appstore">${g.installed ? 'View in App Store' : 'Get on the App Store'}</div>` : ''}${g.msId && !IS_WEB ? `<div class="btn ${g.installed ? '' : 'primary'} focusable" data-a="ms">${g.installed ? 'View in Microsoft Store' : 'Get it on Microsoft Store'}</div>` : ''}</div>
+      ${IS_WEB && !g.ios ? '<div class="dim">Microsoft Store games play on GameSphere for PC.</div>' : ''}
       <p class="gp-desc">${esc(g.desc)}</p>
     </div></div>
     <div class="hints"><span>${G.x} Select</span><span>${G.o} Back</span></div>`;
   $$('[data-a]', el).forEach(b => b.addEventListener('click', () => {
     if (b.dataset.a === 'addlib') { Sound.success(); Lib.add('other:' + g.key); go('ogame', arg); }
-    else if (b.dataset.a === 'play') go('olaunch', g.key);
+    else if (b.dataset.a === 'play') { if (g.ios) { Sound.open(); IosGames.open(g.key).then(ok => toast(ok ? `Opening ${g.name}` : `Couldn't open ${g.name}`, ok ? 'Swipe back to GameSphere when you are done.' : 'Check that it is still installed.', 'pad')); } else go('olaunch', g.key); }
+    else if (b.dataset.a === 'appstore') { IosGames.store(g.key); toast('Opening the App Store', `Get ${g.name} there. Once it's installed it shows up in your library's Found tab.`, 'store', 6000); }
     else { window.gs && window.gs.msstore ? window.gs.msstore(g.msId) : window.open('https://apps.microsoft.com/detail/' + g.msId, '_blank'); toast('Opening Microsoft Store', `Get ${g.name} there. Once it's installed it shows up here automatically.`, 'store', 6000); }
   }));
   return { initialFocus: () => $('[data-a]', el), back: () => go(from.name, from.arg) };

@@ -199,7 +199,7 @@ function storeRows() {
 }
 
 Screens.store = (el) => {
-  const tabs = ['Discover', 'Browse All', 'Microsoft Store', 'Search'];
+  const tabs = ['Discover', 'Browse All', IS_IOS ? 'App Store' : 'Microsoft Store', 'Search'];
   el.innerHTML = `<div class="page store">
     <div class="page-head"><div class="pi" style="--tg:linear-gradient(135deg,#3b82ff,#0b2a8a)">${ic('store')}</div><h1>Sphere Store</h1>
       <div class="right">${Games.status.found === false ? '<span class="warn">Steam not found on this PC</span>' : '<span class="via">Powered by Steam</span>'}${avatarHtml(user.avatar, 'small')}<span class="clock"></span></div></div>
@@ -229,7 +229,8 @@ Screens.store = (el) => {
           <div class="gd-grid"></div><img class="gd-b-logo" src="assets/district/logo.png" alt="">
           <div class="gd-b-text"><div class="kicker">Only on GameSphere</div><img class="gd-b-word" src="assets/district/wordmark.png" alt="Game District">
           <p>Aura's own world of games. Play, hang out with friends and soon build your own. Free with GameSphere.</p><div class="gdbadge">${gdBadge()}</div></div></div>`);
-      rowsHtml.splice(2, 0, `<div class="srow-wrap"><div class="srow-title">On the Microsoft Store <span class="dim">· Roblox, Minecraft, Forza and more</span></div>
+      rowsHtml.splice(2, 0, IS_IOS ? `<div class="srow-wrap"><div class="srow-title">iPhone &amp; iPad games <span class="dim">· Roblox, Minecraft, Brawl Stars and more</span></div>
+          <div class="hrow">${IosGames.all().map(o => otherTile(o, 'i-' + o.key)).join('')}</div></div>` : `<div class="srow-wrap"><div class="srow-title">On the Microsoft Store <span class="dim">· Roblox, Minecraft, Forza and more</span></div>
           <div class="hrow">${MS_CATALOG.map(m => otherTile(Others.msEntry(m), 'm-' + m.ms)).join('')}</div></div>`);
       body.innerHTML = `<div class="feature focusable" data-key="feature"></div>` + rowsHtml.join('');
       renderFeature();
@@ -239,6 +240,9 @@ Screens.store = (el) => {
     } else if (storeState.tab === 1) {
       const all = [...CATALOG].sort((a, b) => a.name.localeCompare(b.name));
       body.innerHTML = `<div class="count-pill">${all.length + 1} games</div><div class="ggrid">${gdTile('agd')}${all.map(g => gameTile(Games.info(g.id), 'a' + g.id)).join('')}</div>`;
+    } else if (storeState.tab === 2 && IS_IOS) {
+      body.innerHTML = `<div class="count-pill">${IOS_CATALOG.length} games · Get them on the App Store${IosGames.native ? ', play them from here' : ''}</div>
+        <div class="ggrid">${IosGames.all().map(o => otherTile(o, 'ios-' + o.key)).join('')}</div>`;
     } else if (storeState.tab === 2) {
       body.innerHTML = `<div class="count-pill">${MS_CATALOG.length} games · Get them on the Microsoft Store, play them here</div>
         <div class="ggrid">${MS_CATALOG.map(m => otherTile(Others.msEntry(m), 'ms-' + m.ms)).join('')}</div>`;
@@ -278,7 +282,7 @@ Screens.store = (el) => {
   const offD = District.onChange(() => { if (el.isConnected) refreshGd(el); }), offL = Lib.onChange(() => { if (el.isConnected) refreshGd(el); });
   const offO = Others.onChange(() => {
     if (!el.isConnected) return offO();
-    $$('[data-ogame]', el).forEach(t => { const o = Others.get(t.dataset.ogame), b = $('.obadge', t); if (o && b) b.innerHTML = o.installed ? `<span class="badge ok">${ic('check')} Installed</span>` : o.free ? '<span class="badge free">Free</span>' : '<span class="badge">Microsoft Store</span>'; });
+    $$('[data-ogame]', el).forEach(t => { const o = Others.get(t.dataset.ogame), b = $('.obadge', t); if (o && b) b.innerHTML = o.installed ? `<span class="badge ok">${ic('check')} Installed</span>` : o.ios ? '<span class="badge free">App Store</span>' : o.free ? '<span class="badge free">Free</span>' : '<span class="badge">Microsoft Store</span>'; });
   });
   return {
     cleanup() { clearInterval(featTimer); off(); offO(); offD(); offL(); },
@@ -402,7 +406,7 @@ Screens.library = (el) => {
     const mine = [...(L.district ? [{ type: 'gd', key: 'gd' }] : []), ...L.steam.map(g => ({ type: 'steam', key: 'steam:' + g.id, g })), ...L.others.map(o => ({ type: 'other', key: 'other:' + o.key, o }))];
     const dls = [...(District.state === 'downloading' || District.state === 'installing' ? [{ type: 'gd', key: 'gd' }] : []), ...Games.downloads().map(g => ({ type: 'steam', key: 'steam:' + g.id, g }))];
     const found = foundOnPc().map(f => f.kind === 'steam' ? { type: 'steam', key: f.key, g: f.g } : { type: 'other', key: f.key, o: f.o });
-    return [['Your Library', mine], ['Downloads', dls], ['Found on this PC', found]];
+    return [['Your Library', mine], ['Downloads', dls], [IOS_APP ? 'Found on this device' : 'Found on this PC', found]];
   };
   const tileFor = (it, k) => it.type === 'gd' ? gdTile(k) : it.type === 'steam' ? gameTile(it.g, k) : otherTile(it.o, k);
   const render = (keepFocus) => {
@@ -417,11 +421,11 @@ Screens.library = (el) => {
     if (!list.length) {
       const msg = [['Your library is empty', IS_WEB ? 'Get Game District and more from the Sphere Store.' : 'Add games you have on this PC from "Found on this PC", or get new ones from the Sphere Store.'],
         ['Nothing downloading', 'Downloads from the Sphere Store and Steam show their progress here.'],
-        [IS_WEB ? 'PC games play on GameSphere for PC' : 'Nothing new found', IS_WEB ? 'Steam, Roblox, Minecraft and other PC games show up in GameSphere on your computer.' : 'Every game on this PC is already in your library.']][libState.tab];
+        IOS_APP ? ['Nothing new found', 'Games like Roblox, Minecraft and Brawl Stars show up here once they are installed on this device. Get them from the App Store tab in the Sphere Store.'] : [IS_WEB ? 'PC games play on GameSphere for PC' : 'Nothing new found', IS_WEB ? 'Steam, Roblox, Minecraft and other PC games show up in GameSphere on your computer.' : 'Every game on this PC is already in your library.']][libState.tab];
       body.innerHTML = `<div class="empty"><div class="big">${ic('library')}</div><div class="count-pill">0 games</div><h2>${msg[0]}</h2><p>${msg[1]}</p><div class="btn primary focusable" data-gostore>Go to Sphere Store</div></div>`;
       $('[data-gostore]', body).addEventListener('click', () => { Sound.open(); go('store'); });
     } else if (libState.tab === 2) {
-      body.innerHTML = `<div class="found-head"><div class="count-pill">${list.length} games on this PC aren't in your GameSphere Library yet. Select one to add it.</div><div class="btn primary focusable" data-addall>${ic('plus')} Add all ${list.length}</div></div>
+      body.innerHTML = `<div class="found-head"><div class="count-pill">${list.length} games on this ${IOS_APP ? 'device' : 'PC'} aren't in your GameSphere Library yet. Select one to add it.</div><div class="btn primary focusable" data-addall>${ic('plus')} Add all ${list.length}</div></div>
         <div class="ggrid">${list.map(it => tileFor(it, 'f-' + it.key).replace(/data-(game|ogame)="[^"]*"/, `data-add="${esc(it.key)}"`).replace(/<div class="(gbadge|obadge)">[\s\S]*?<\/div><\/div>$/, '<div class="gbadge"><span class="badge add">＋ Add to Library</span></div></div>')).join('')}</div>`;
       $$('[data-add]', body).forEach(t => t.addEventListener('click', () => { Sound.success(); Lib.add(t.dataset.add); }));
       $('[data-addall]', body).addEventListener('click', () => { Sound.success(); const n = list.length; list.forEach(it => Lib.add(it.key, true)); toast(`Added ${n} games`, 'They now show on your home screen.', 'library'); libState.tab = 0; libState.key = null; render(); });
