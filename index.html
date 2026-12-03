@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://*.steamstatic.com https://*.akamaihd.net https://*.s-microsoft.com; media-src 'self' blob: https://*.steamstatic.com; connect-src 'self' https://*.steamstatic.com; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="GameSphere">
+  <meta name="theme-color" content="#03050d">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <title>GameSphere 1</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="bg"></canvas>
+  <div id="hero-bg"><div class="layer a"></div><div class="layer b"></div></div>
+  <main id="stage"></main>
+  <div id="overlay"></div>
+  <div id="toasts"></div>
+  <div id="flash"></div>
+  <script src="vendor/hls.min.js"></script>
+  <script src="audio.js"></script>
+  <script src="catalog.js"></script>
+  <script src="mscatalog.js"></script>
+  <script src="app.js"></script>
+  <script src="games.js"></script>
+  <script src="others.js"></script>
+  <script src="library.js"></script>
+  <script src="district.js"></script>
+  <script src="friends.js"></script>
+</body>
+</html>
