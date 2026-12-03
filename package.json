@@ -1,0 +1,56 @@
+{
+  "name": "gamesphere-1",
+  "productName": "GameSphere 1",
+  "version": "1.4.0",
+  "description": "GameSphere 1 by Aura",
+  "author": "Aura",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "release": "electron-builder --win --publish always"
+  },
+  "build": {
+    "appId": "com.aura.gamesphere1",
+    "productName": "GameSphere 1",
+    "files": [
+      "package.json",
+      "main.js",
+      "steam.js",
+      "apps.js",
+      "media-preload.js",
+      "preload.js",
+      "app/**/*"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "GameSphere 1"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Gemy17",
+        "repo": "gamesphere-1",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "devDependencies": {
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
+    "hls.js": "^1.7.4"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}

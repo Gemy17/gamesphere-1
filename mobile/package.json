@@ -1,0 +1,19 @@
+{
+  "name": "gamesphere-mobile",
+  "private": true,
+  "version": "1.4.0",
+  "description": "GameSphere 1 for iPhone and iPad (Capacitor wrapper around ../app)",
+  "scripts": {
+    "ios:add": "cap add ios",
+    "ios:patch": "node scripts/patch-ios.js",
+    "ios:sync": "cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/app-launcher": "^9.0.2",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/ios": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  }
+}

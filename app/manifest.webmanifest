@@ -1,0 +1,15 @@
+{
+  "name": "GameSphere 1",
+  "short_name": "GameSphere",
+  "description": "GameSphere 1 by Aura",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#03050d",
+  "theme_color": "#03050d",
+  "icons": [
+    { "src": "assets/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
